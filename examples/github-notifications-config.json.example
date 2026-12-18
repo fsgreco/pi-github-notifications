@@ -1,0 +1,8 @@
+{
+  "position": "top",
+  "alignment": "right",
+  "showInTitle": false,
+  "nerdFont": false,
+  "reasons": ["mention", "review_requested"],
+  "autoMarkClosedReviews": true
+}
