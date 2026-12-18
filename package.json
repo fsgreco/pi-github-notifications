@@ -1,20 +1,49 @@
 {
   "name": "pi-github-notifications",
-  "version": "0.0.1",
-  "description": "",
-  "main": "./src/index.ts",
-  "scripts": {},
+  "version": "0.1.0",
+  "description": "GitHub notifications for Pi: an unread count above the editor and a grouped inbox to open or mark mentions and review requests as read, powered by the gh CLI.",
   "author": "Santiago Greco <fsgreco@fastmail.com> (https://github.com/fsgreco)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fsgreco/pi-github-notifications.git"
+  },
+  "homepage": "https://github.com/fsgreco/pi-github-notifications#readme",
+  "bugs": "https://github.com/fsgreco/pi-github-notifications/issues",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "github",
+    "notifications",
+    "gh",
+    "tui"
+  ],
   "type": "module",
-  "engines": {
-    "node": ">=24.0.0"
-  },
-  "imports": {
-    "#src/*": "./src/*"
-  },
-  "keywords": [ "pi-package" ],
   "pi": {
-    "extensions": ["./src/index.ts"]
+    "extensions": [
+      "./src/index.ts"
+    ],
+    "image": "https://raw.githubusercontent.com/fsgreco/pi-github-notifications/main/demo/demo.gif"
+  },
+  "files": [
+    "src",
+    "examples",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.9.0",
+    "@earendil-works/pi-tui": "^1.9.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
   }
 }
