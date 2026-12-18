@@ -41,18 +41,24 @@ const DEFAULTS: Settings = {
 	autoMarkClosedReviews: true,
 };
 
-const SETTINGS_FILE = path.join(getAgentDir(), "github-notifications-config.json");
+let settingsFile = path.join(getAgentDir(), "github-notifications-config.json");
+
+/** Override the settings file (demo extension: keeps the user's real config untouched). */
+export function useSettingsFile(file: string): void {
+	settingsFile = file;
+}
 
 export function loadSettings(): Settings {
 	try {
-		return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) };
+		return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile, "utf8")) };
 	} catch {
 		return DEFAULTS;
 	}
 }
 
 function saveSettings(settings: Settings): void {
-	fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), "utf8");
+	fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+	fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2), "utf8");
 }
 
 const check = (on: boolean) => (on ? "[x]" : "[ ]");
@@ -105,7 +111,7 @@ export async function openSettings(ctx: any, onChange: () => void): Promise<void
 			reasons: `Reasons: ${settings.reasons.join(", ") || "(none)"}`,
 			autoMark: `Auto mark closed/merged review requests as read: ${settings.autoMarkClosedReviews ? "yes" : "no"}`,
 		};
-		const picked = await selectIndex(ctx, `Settings (${SETTINGS_FILE})`, [...Object.values(options), "Done"], cursor);
+		const picked = await selectIndex(ctx, `Settings (${settingsFile})`, [...Object.values(options), "Done"], cursor);
 		const key = picked === undefined ? undefined : Object.keys(options)[picked];
 		if (!key) return;
 		cursor = picked!;
