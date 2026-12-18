@@ -62,6 +62,7 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 		};
 
 		pi.on("session_start", async (_event: unknown, ctx: any) => {
+			if (!ctx.hasUI) return; // print/JSON mode: no indicator, no gh calls
 			indicator.discover();
 			indicator.render(ctx, readCache());
 			await tick(ctx);
@@ -77,6 +78,7 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 			getArgumentCompletions: (prefix: string) =>
 				"settings".startsWith(prefix) ? [{ value: "settings", label: "settings" }] : null,
 			handler: async (args: string, ctx: any) => {
+				if (ctx.mode !== "tui") return ctx.ui.notify("GitHub notifications need the interactive TUI.", "warning");
 				if (args.trim() === "settings") {
 					await openSettings(ctx, () => void tick(ctx, true));
 					return;
@@ -100,11 +102,19 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 					"Mark as read",
 					"Cancel",
 				]);
-				if (action === 0) await openUrlInBrowser(item.webUrl);
+				if (action === 0) {
+					await openUrlInBrowser(item.webUrl).catch(() =>
+						ctx.ui.notify(`Could not open the browser: ${item.webUrl}`, "warning"),
+					);
+				}
 				if (action === 0 || action === 1) {
-					indicator.render(ctx, await markRead(state, item.id));
-					await tick(ctx, true);
-					ctx.ui.notify("Marked notification as read.", "info");
+					try {
+						indicator.render(ctx, await markRead(state, item.id));
+						await tick(ctx, true);
+						ctx.ui.notify("Marked notification as read.", "info");
+					} catch {
+						ctx.ui.notify("Could not mark the notification as read; it stays in the list.", "warning");
+					}
 				}
 			},
 		});

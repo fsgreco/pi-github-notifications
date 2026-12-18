@@ -83,17 +83,19 @@ export function createSync(client: GhClient, cacheDir: string) {
 	async function filterNotifications(rawList: GhNotification[]): Promise<FilteredItem[]> {
 		const { reasons, autoMarkClosedReviews } = loadSettings();
 		const matching = rawList.filter((n) => n.unread && reasons.includes(n.reason));
-		const statuses = await Promise.all(matching.map((n) => client.status(n)));
+		// Per-item isolation: a deleted PR or a repo we lost access to must not fail the whole sync.
+		const statuses = await Promise.all(matching.map((n) => client.status(n).catch(() => "")));
 		const items = matching.map((n, i) => ({ n, status: statuses[i] }));
 
 		// Review requests only count while the PR is open; mark the rest read so they stop piling up.
 		const stale = autoMarkClosedReviews
 			? items.filter(({ n, status }) => n.reason === "review_requested" && status && status !== "open")
 			: [];
-		await Promise.all(stale.map(({ n }) => client.markRead(n.id)));
+		const marked = await Promise.allSettled(stale.map(({ n }) => client.markRead(n.id)));
+		const hidden = stale.filter((_, i) => marked[i].status === "fulfilled"); // failed ones stay visible
 
 		return items
-			.filter((x) => !stale.includes(x))
+			.filter((x) => !hidden.includes(x))
 			.map(({ n, status }) => ({
 				id: n.id,
 				title: n.subject?.title ?? "(untitled)",
