@@ -35,6 +35,23 @@ export interface GhClient {
 	markRead(threadId: string): Promise<void>;
 }
 
+export const SETUP_ERRORS = ["missing", "unauthenticated", "forbidden"] as const;
+export type SetupError = (typeof SETUP_ERRORS)[number];
+
+/**
+ * Setup errors need the user to act (install gh, log in, use another token): callers stop polling.
+ * Anything else (network, timeout, 5xx, rate limit) is transient and retried.
+ */
+export function classifyGhError(err: any): SetupError | "transient" {
+	if (err?.code === "ENOENT") return "missing"; // gh not on PATH
+	const output = `${err?.stdout ?? ""}\n${err?.stderr ?? ""}\n${err?.message ?? ""}`;
+	if (/rate limit/i.test(output)) return "transient"; // GitHub answers rate limits with 403 too
+	if (err?.code === 4 || /HTTP 401/.test(output)) return "unauthenticated"; // exit 4: `gh help exit-codes`
+	// Fine-grained PATs and GitHub App tokens cannot use the notifications API; classic tokens need `notifications` or `repo`.
+	if (/HTTP 403/.test(output)) return "forbidden";
+	return "transient";
+}
+
 /** Splits `gh api -i` output into headers and body; uses the last status line (redirects print several). */
 export function parseGhResponse(stdout: string, previousEtag?: string): ListResult {
 	const parts = stdout.replace(/\r\n/g, "\n").split("\n\n");

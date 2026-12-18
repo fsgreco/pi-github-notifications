@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { type GhClient, ghClient } from "./github.ts";
+import { type GhClient, ghClient, type SetupError } from "./github.ts";
 import { createIndicator } from "./indicator.ts";
 import { pickNotification } from "./picker.ts";
 import { selectIndex } from "./select.ts";
@@ -11,6 +11,13 @@ import { createSync } from "./sync.ts";
 
 const execFileAsync = promisify(execFile);
 const TICK_MS = 15_000; // cheap: the sync itself is throttled by the shared cache (60s or GitHub's X-Poll-Interval)
+
+const SETUP_MESSAGES: Record<SetupError, string> = {
+	missing: "GitHub CLI not found. Install it from https://cli.github.com, then run /github-messages again.",
+	unauthenticated: "GitHub CLI is not logged in. Run `gh auth login`, then /github-messages again.",
+	forbidden:
+		"Your GitHub token cannot read notifications (fine-grained tokens are not supported). Use `gh auth login` or a classic token with the notifications scope.",
+};
 
 export interface ExtensionOptions {
 	/** Shared cache directory (defaults to the OS temp dir). */
@@ -40,21 +47,29 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 		const indicator = createIndicator(pi);
 		let timer: ReturnType<typeof setInterval> | undefined;
 
+		const stopPolling = () => {
+			clearInterval(timer);
+			timer = undefined;
+		};
+
+		// Polling only runs while gh works: a setup error stops it until /github-messages or /reload re-checks.
 		const tick = async (ctx: any, force = false) => {
-			indicator.render(ctx, await sync(force));
+			const state = await sync(force);
+			indicator.render(ctx, state);
+			if (state.setupError) stopPolling();
+			else timer ??= setInterval(() => void tick(ctx), TICK_MS);
+			return state;
 		};
 
 		pi.on("session_start", async (_event: unknown, ctx: any) => {
 			indicator.discover();
 			indicator.render(ctx, readCache());
 			await tick(ctx);
-			timer = setInterval(() => void tick(ctx), TICK_MS);
 		});
 
 		pi.on("session_shutdown", async () => {
 			indicator.reset();
-			clearInterval(timer);
-			timer = undefined;
+			stopPolling();
 		});
 
 		pi.registerCommand("github-messages", {
@@ -66,9 +81,11 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 					await openSettings(ctx, () => void tick(ctx, true));
 					return;
 				}
-				const state = await sync(true);
-				indicator.render(ctx, state);
-
+				const state = await tick(ctx, true); // also the re-check after a setup error
+				if (state.setupError) {
+					ctx.ui.notify(SETUP_MESSAGES[state.setupError], "error");
+					return;
+				}
 				if (state.items.length === 0) {
 					ctx.ui.notify("No matching unread GitHub notifications.", "info");
 					return;

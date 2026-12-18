@@ -47,12 +47,15 @@ export function createIndicator(pi: any) {
 		const { position, alignment, showInTitle } = loadSettings();
 		const iconChar = indicatorIcon();
 		const countText = state ? String(state.count) : "?";
-		// Count stays visible (cached); "!" flags a failed sync instead of a warning popup.
+		// "!!" = setup error (gh missing / logged out / token can't read notifications), polling stopped.
+		// "!" = transient error, the cached count stays visible and polling continues.
 		const format = (theme: any) => {
 			const icon = theme.style(iconChar, { fg: "accent", bold: true });
+			if (state?.setupError) return `${icon} ${theme.style("!!", { fg: "error", bold: true })}`;
 			const error = state?.lastError ? ` ${theme.style("!", { fg: "warning", bold: true })}` : "";
 			return `${icon} ${theme.fg("muted", countText)}${error}`;
 		};
+		const titleText = state?.setupError ? "!!" : `${countText}${state?.lastError ? " !" : ""}`;
 
 		const placement = position === "top" ? "aboveEditor" : "belowEditor";
 		const shared = position !== "footer" && rowHost?.placement === placement;
@@ -89,7 +92,7 @@ export function createIndicator(pi: any) {
 		// Only touch the title when enabled, or once to restore it after disabling.
 		if (showInTitle) {
 			// Title bars use the system UI font, so Nerd Font glyphs would not render there.
-			ctx.ui.setTitle(`${baseTitle()} · ✉ ${countText}${state?.lastError ? " !" : ""}`);
+			ctx.ui.setTitle(`${baseTitle()} · ✉ ${titleText}`);
 			titleWasSet = true;
 		} else if (titleWasSet) {
 			ctx.ui.setTitle(baseTitle());

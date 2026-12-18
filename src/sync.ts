@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { apiUrlToWebUrl, type GhClient, type GhNotification } from "./github.ts";
+import { apiUrlToWebUrl, classifyGhError, type GhClient, type GhNotification, type SetupError } from "./github.ts";
 import { loadSettings } from "./settings.ts";
 
 const DEFAULT_POLL_SECONDS = 60;
@@ -25,6 +25,8 @@ export interface CacheState {
 	count: number;
 	items: FilteredItem[];
 	lastError?: string;
+	/** Never persisted: on a setup error the whole cache dir is deleted. */
+	setupError?: SetupError;
 }
 
 // Cache is only valid for the filters it was built with.
@@ -118,7 +120,16 @@ export function createSync(client: GhClient, cacheDir: string) {
 			const fresh = readCache();
 			if (isFresh(fresh)) return fresh!;
 
-			const res = await client.list(fresh?.etag);
+			const res = await client.list(fresh?.etag).catch((err) => {
+				const kind = classifyGhError(err);
+				if (kind === "transient") throw err;
+				// No cache file while gh is unusable: a missing file means "check again", and no stale count survives a logout.
+				fs.rmSync(cacheDir, { recursive: true, force: true });
+				return kind;
+			});
+			if (typeof res === "string") {
+				return { updatedAtMs: now, pollIntervalMs: DEFAULT_POLL_SECONDS * 1000, count: 0, items: [], setupError: res };
+			}
 			const pollIntervalMs = Math.max((res.pollIntervalSec ?? DEFAULT_POLL_SECONDS) * 1000, DEFAULT_POLL_SECONDS * 1000);
 
 			if (res.status === 304 && fresh) {
