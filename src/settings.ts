@@ -35,7 +35,7 @@ export interface Settings {
 const DEFAULTS: Settings = {
 	position: "top",
 	alignment: "right",
-	showInTitle: true,
+	showInTitle: false, // overwrites the terminal title, so opt-in
 	nerdFont: false,
 	reasons: ["mention", "review_requested"],
 	autoMarkClosedReviews: true,
