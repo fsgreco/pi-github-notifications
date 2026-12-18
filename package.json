@@ -1,6 +1,6 @@
 {
   "name": "pi-github-notifications",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "GitHub notifications for Pi: an unread count above the editor and a grouped inbox to open or mark mentions and review requests as read, powered by the gh CLI.",
   "author": "Santiago Greco <fsgreco@fastmail.com> (https://github.com/fsgreco)",
   "license": "MIT",

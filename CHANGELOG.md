@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Settings menu title shows a short config path (`~/...`, or just the file name outside the home directory)
+
 ## 0.1.0
 
 Initial release.
