@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { selectIndex } from "./select.ts";
@@ -61,6 +62,12 @@ function saveSettings(settings: Settings): void {
 	fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2), "utf8");
 }
 
+/** Short path for the menu title: `~/...` under the home dir, otherwise just the file name. */
+const displayPath = (file: string) => {
+	const relative = path.relative(os.homedir(), file);
+	return relative.startsWith("..") || path.isAbsolute(relative) ? path.basename(file) : path.join("~", relative);
+};
+
 const check = (on: boolean) => (on ? "[x]" : "[ ]");
 const next = <T>(list: readonly T[], current: T) => list[(list.indexOf(current) + 1) % list.length];
 
@@ -111,7 +118,7 @@ export async function openSettings(ctx: any, onChange: () => void): Promise<void
 			reasons: `Reasons: ${settings.reasons.join(", ") || "(none)"}`,
 			autoMark: `Auto mark closed/merged review requests as read: ${settings.autoMarkClosedReviews ? "yes" : "no"}`,
 		};
-		const picked = await selectIndex(ctx, `Settings (${settingsFile})`, [...Object.values(options), "Done"], cursor);
+		const picked = await selectIndex(ctx, `Settings (${displayPath(settingsFile)})`, [...Object.values(options), "Done"], cursor);
 		const key = picked === undefined ? undefined : Object.keys(options)[picked];
 		if (!key) return;
 		cursor = picked!;
