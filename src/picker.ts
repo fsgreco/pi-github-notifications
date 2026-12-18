@@ -17,11 +17,24 @@ const reasonLabel = (reason: string) => REASON_LABELS[reason] ?? reason;
 const STATUS_WIDTH = Math.max(...Object.keys(STATUS_ICONS).map((s) => s.length));
 
 /** Grouped picker: bold repo headers, status and type icons per row, reason and status right-aligned. */
-export function pickNotification(ctx: any, items: FilteredItem[]): Promise<FilteredItem | undefined> {
+export function pickNotification(
+	ctx: any,
+	items: FilteredItem[],
+	local?: { repo: string | null; branch: string | null },
+): Promise<FilteredItem | undefined> {
+	const orderOrHighlight = (group: FilteredItem[]) => {
+		if (!local?.repo || !local?.branch) return group;
+		const localRepo = local.repo;
+		const localBranch = local.branch;
+		const isCurrent = (x: FilteredItem) =>
+			x.headRef === localBranch &&
+			(x.repo.toLowerCase() === localRepo || x.headRepo?.toLowerCase() === localRepo);
+		return [...group].sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)));
+	};
 	const rows: (string | FilteredItem | null)[] = []; // string = repo header, null = gap
 	for (const [repo, group] of Object.entries(Object.groupBy(items, (x) => x.repo))) {
 		if (rows.length) rows.push(null);
-		rows.push(repo, ...(group ?? []));
+		rows.push(repo, ...(orderOrHighlight(group ?? []) as FilteredItem[]));
 	}
 	const selectable = rows.flatMap((row, i) => (row && typeof row !== "string" ? [i] : []));
 	const reasonWidth = Math.max(...items.map((x) => reasonLabel(x.reason).length));
@@ -36,7 +49,13 @@ export function pickNotification(ctx: any, items: FilteredItem[]): Promise<Filte
 			const [reasonIcon, reasonColor] = REASON_ICONS[row.reason] ?? ["?", "dim"];
 			const label = `${reasonIcon} ${reasonLabel(row.reason).padEnd(reasonWidth)}`;
 			const reason = theme.fg("muted", `${label} | ${row.status.padEnd(STATUS_WIDTH)}`);
-			const prefix = `${selected ? theme.fg("accent", "›") : " "} ${theme.fg(color, icon)} ${theme.fg(reasonColor, reasonIcon)} `;
+			const isCurrent =
+				!!local?.repo &&
+				!!local?.branch &&
+				row.headRef === local.branch &&
+				(row.repo.toLowerCase() === local.repo || row.headRepo?.toLowerCase() === local.repo);
+			const diamond = isCurrent ? `${theme.fg("accent", "◆")} ` : "";
+			const prefix = `${selected ? theme.fg("accent", "›") : " "} ${theme.fg(color, icon)} ${theme.fg(reasonColor, reasonIcon)} ${diamond}`;
 			const titleWidth = Math.max(0, width - visibleWidth(prefix) - visibleWidth(reason) - 2);
 			const title = truncateToWidth(selected ? theme.fg("accent", row.title) : row.title, titleWidth);
 			const pad = " ".repeat(Math.max(1, width - visibleWidth(prefix) - visibleWidth(title) - visibleWidth(reason)));

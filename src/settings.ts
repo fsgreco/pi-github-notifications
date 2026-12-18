@@ -31,6 +31,7 @@ export interface Settings {
 	nerdFont: boolean;
 	reasons: string[];
 	autoMarkClosedReviews: boolean;
+	projectCount: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -40,6 +41,7 @@ const DEFAULTS: Settings = {
 	nerdFont: false,
 	reasons: ["mention", "review_requested"],
 	autoMarkClosedReviews: true,
+	projectCount: false,
 };
 
 let settingsFile = path.join(getAgentDir(), "github-notifications-config.json");
@@ -106,6 +108,9 @@ export async function openSettings(ctx: any, onChange: () => void): Promise<void
 		autoMark: () => {
 			settings.autoMarkClosedReviews = !settings.autoMarkClosedReviews;
 		},
+		projectCount: () => {
+			settings.projectCount = !settings.projectCount;
+		},
 	};
 
 	let cursor = 0;
@@ -117,6 +122,7 @@ export async function openSettings(ctx: any, onChange: () => void): Promise<void
 			icon: `Indicator icon: ${settings.nerdFont ? "Nerd Font (\u{f01f0})" : "text (✉)"}`,
 			reasons: `Reasons: ${settings.reasons.join(", ") || "(none)"}`,
 			autoMark: `Auto mark closed/merged review requests as read: ${settings.autoMarkClosedReviews ? "yes" : "no"}`,
+			projectCount: `Project count (✉ repo/all): ${settings.projectCount ? "on" : "off"}`,
 		};
 		const picked = await selectIndex(ctx, `Settings (${displayPath(settingsFile)})`, [...Object.values(options), "Done"], cursor);
 		const key = picked === undefined ? undefined : Object.keys(options)[picked];

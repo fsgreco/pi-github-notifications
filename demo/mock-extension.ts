@@ -10,11 +10,12 @@ const pr = (repo: string, n: number) => `https://api.github.com/repos/${repo}/pu
 const issue = (repo: string, n: number) => `https://api.github.com/repos/${repo}/issues/${n}`;
 
 const entries = [
-	{ id: "1", reason: "mention", repo: "acme/web-app", type: "PullRequest", url: pr("acme/web-app", 412), title: "Fix dark mode contrast in sidebar", status: "open" },
-	{ id: "2", reason: "review_requested", repo: "acme/web-app", type: "PullRequest", url: pr("acme/web-app", 415), title: "Add keyboard shortcuts to command palette", status: "open" },
-	{ id: "3", reason: "mention", repo: "acme/api", type: "PullRequest", url: pr("acme/api", 88), title: "Bump node to v24", status: "merged" },
+	{ id: "1", reason: "mention", repo: "acme/web-app", type: "PullRequest", url: pr("acme/web-app", 412), title: "Fix dark mode contrast in sidebar", status: "open", headRef: "fix-sidebar-contrast", headRepo: "acme/web-app" },
+	{ id: "2", reason: "review_requested", repo: "acme/web-app", type: "PullRequest", url: pr("acme/web-app", 415), title: "Add keyboard shortcuts to command palette", status: "open", headRef: "feat/shortcuts", headRepo: "acme/web-app" },
+	{ id: "3", reason: "mention", repo: "acme/api", type: "PullRequest", url: pr("acme/api", 88), title: "Bump node to v24", status: "merged", headRef: "chore/bump-node", headRepo: "acme/api" },
 	{ id: "4", reason: "mention", repo: "acme/api", type: "Issue", url: issue("acme/api", 90), title: "Rate limiter drops valid requests", status: "closed" },
-	{ id: "5", reason: "review_requested", repo: "octo-org/cli", type: "PullRequest", url: pr("octo-org/cli", 7), title: "Support --json output for list command", status: "open" },
+	{ id: "5", reason: "review_requested", repo: "octo-org/cli", type: "PullRequest", url: pr("octo-org/cli", 7), title: "Support --json output for list command", status: "open", headRef: "feat/json-output", headRepo: "octo-org/cli" },
+	{ id: "6", reason: "mention", repo: "fsgreco/pi-github-notifications", type: "PullRequest", url: pr("fsgreco/pi-github-notifications", 9), title: "Add project count and branch highlight", status: "open", headRef: "main", headRepo: "fsgreco/pi-github-notifications" },
 ];
 
 const readIds = new Set<string>();
@@ -34,7 +35,8 @@ export const mockClient: GhClient = {
 		return { status: 200, items };
 	},
 	async status(n) {
-		return entries.find((e) => e.id === n.id)?.status ?? "";
+		const e = entries.find((x) => x.id === n.id);
+		return e ? { state: e.status, headRef: (e as any).headRef, headRepo: (e as any).headRepo } : { state: "" };
 	},
 	async markRead(id) {
 		readIds.add(id);

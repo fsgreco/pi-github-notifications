@@ -28,10 +28,16 @@ export interface ListResult {
 	items?: GhNotification[];
 }
 
+export interface GhStatus {
+	state: string; // open | closed | merged | ""
+	headRef?: string;
+	headRepo?: string; // owner/repo
+}
+
 export interface GhClient {
 	list(etag?: string): Promise<ListResult>;
-	/** "open" | "closed" | "merged", or "" for subjects without a state (releases, discussions...). */
-	status(n: GhNotification): Promise<string>;
+	/** State plus, for PRs, the head branch and repo so the picker can highlight the current branch. */
+	status(n: GhNotification): Promise<GhStatus>;
 	markRead(threadId: string): Promise<void>;
 }
 
@@ -94,13 +100,22 @@ export const ghClient: GhClient = {
 	},
 
 	async status(n) {
-		if (!n.subject?.url || !STATEFUL_SUBJECTS.includes(n.subject.type ?? "")) return "";
+		if (!n.subject?.url || !STATEFUL_SUBJECTS.includes(n.subject.type ?? "")) return { state: "" };
 		const { stdout } = await execFileAsync(
 			"gh",
-			["api", n.subject.url, "--jq", 'if .merged then "merged" else .state end'],
+			[
+				"api",
+				n.subject.url,
+				"--jq",
+				'{state: (if .merged then "merged" else .state end), headRef: .head.ref, headRepo: .head.repo.full_name}',
+			],
 			{ timeout: 10_000 },
 		);
-		return stdout.trim();
+		try {
+			return JSON.parse(stdout.trim()) as GhStatus;
+		} catch {
+			return { state: stdout.trim() };
+		}
 	},
 
 	async markRead(threadId) {

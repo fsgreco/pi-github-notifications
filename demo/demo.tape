@@ -25,14 +25,14 @@ Show
 # 1. The indicator above the editor
 Type "pi"
 Enter
-Wait+Screen /✉ 5/
+Wait+Screen /✉ 6/
 Sleep 2s
 
 # 2. The grouped list: move down, open the action menu, mark as read
 Type "/gh-notifications"
 Sleep 500ms
 Enter
-Wait+Screen /GitHub Notifications \(5\)/
+Wait+Screen /GitHub Notifications \(6\)/
 Sleep 1500ms
 Type "j"
 Sleep 700ms
@@ -46,7 +46,7 @@ Sleep 1500ms
 Down
 Sleep 700ms
 Enter
-Wait+Screen /✉ 4/
+Wait+Screen /✉ 5/
 Sleep 2s
 
 # 3. Settings: cycle position top -> bottom -> footer -> top, alignment right -> left -> center -> right

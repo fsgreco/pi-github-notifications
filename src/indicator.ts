@@ -33,7 +33,7 @@ const ROW_SEGMENT_ID = "github-notifications";
 export function createIndicator(pi: any) {
 	let rowHost: RowHost | null = null;
 	let titleWasSet = false;
-	let last: { ctx: any; state: CacheState | null } | undefined;
+	let last: { ctx: any; state: CacheState | null; localRepo: string | null } | undefined;
 
 	// Pi's own title format (see examples/extensions/titlebar-spinner.ts).
 	const baseTitle = () => {
@@ -42,11 +42,18 @@ export function createIndicator(pi: any) {
 		return session ? `π - ${session} - ${cwd}` : `π - ${cwd}`;
 	};
 
-	function render(ctx: any, state: CacheState | null): void {
-		last = { ctx, state };
-		const { position, alignment, showInTitle } = loadSettings();
+	function render(ctx: any, state: CacheState | null, localRepo: string | null = null): void {
+		last = { ctx, state, localRepo };
+		const { position, alignment, showInTitle, projectCount } = loadSettings();
 		const iconChar = indicatorIcon();
-		const countText = state ? String(state.count) : "?";
+		const countText = (() => {
+			if (!state) return "?";
+			if (projectCount && localRepo) {
+				const repoCount = state.items.filter((x) => x.repo.toLowerCase() === localRepo).length;
+				return `${repoCount}/${state.count}`;
+			}
+			return String(state.count);
+		})();
 		// "!!" = setup error (gh missing / logged out / token can't read notifications), polling stopped.
 		// "!" = transient error, the cached count stays visible and polling continues.
 		const format = (theme: any) => {
@@ -102,7 +109,7 @@ export function createIndicator(pi: any) {
 
 	pi.events.on(ROW_CHANNELS.host, (msg: { v: number; host: RowHost | null }) => {
 		rowHost = msg.v === ROW_PROTOCOL_VERSION ? msg.host : null;
-		if (last) render(last.ctx, last.state);
+		if (last) render(last.ctx, last.state, last.localRepo);
 	});
 
 	return {

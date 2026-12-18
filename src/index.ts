@@ -4,10 +4,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type GhClient, ghClient, type SetupError } from "./github.ts";
+import { getLocalGit } from "./git.ts";
 import { createIndicator } from "./indicator.ts";
 import { pickNotification } from "./picker.ts";
 import { selectIndex } from "./select.ts";
-import { openSettings, useSettingsFile } from "./settings.ts";
+import { loadSettings, openSettings, useSettingsFile } from "./settings.ts";
 import { createSync } from "./sync.ts";
 
 const execFileAsync = promisify(execFile);
@@ -57,7 +58,8 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 		// Polling only runs while gh works: a setup error stops it until the command or /reload re-checks.
 		const tick = async (ctx: ExtensionContext, force = false) => {
 			const state = await sync(force);
-			indicator.render(ctx, state);
+			const localRepo = loadSettings().projectCount ? (await getLocalGit().catch(() => ({ repo: null }))).repo ?? null : null;
+			indicator.render(ctx, state, localRepo);
 			if (state.setupError) stopPolling();
 			else timer ??= setInterval(() => void tick(ctx), TICK_MS);
 			return state;
@@ -66,7 +68,9 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 		pi.on("session_start", async (_event, ctx) => {
 			if (!ctx.hasUI) return; // print/JSON mode: no indicator, no gh calls
 			indicator.discover();
-			indicator.render(ctx, readCache());
+			const cached = readCache();
+			const localRepo = loadSettings().projectCount ? (await getLocalGit().catch(() => ({ repo: null }))).repo ?? null : null;
+			indicator.render(ctx, cached, localRepo);
 			await tick(ctx);
 		});
 
@@ -91,7 +95,8 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 				return;
 			}
 
-			const item = await pickNotification(ctx, state.items);
+			const local = await getLocalGit().catch(() => ({ repo: null, branch: null }));
+			const item = await pickNotification(ctx, state.items, local);
 			if (!item) return;
 
 			// 0 = open & mark read, 1 = mark read, 2 / esc / q = cancel
@@ -107,7 +112,9 @@ export function createExtension(client: GhClient, options: ExtensionOptions = {}
 			}
 			if (action === 0 || action === 1) {
 				try {
-					indicator.render(ctx, await markRead(state, item.id));
+					const updated = await markRead(state, item.id);
+					const localRepo = loadSettings().projectCount ? (await getLocalGit().catch(() => ({ repo: null }))).repo ?? null : null;
+					indicator.render(ctx, updated, localRepo);
 					await tick(ctx, true);
 					ctx.ui.notify("Marked notification as read.", "info");
 				} catch {

@@ -67,7 +67,7 @@ const notification = (id: string, reason: string, unread = true): GhNotification
 
 const fakeClient = (overrides: Partial<GhClient>): GhClient => ({
 	list: async () => ({ status: 200, items: [] }),
-	status: async () => "open",
+	status: async () => ({ state: "open" }),
 	markRead: async () => {},
 	...overrides,
 });
@@ -117,7 +117,7 @@ describe("sync", () => {
 				}),
 				status: async (n) => {
 					if (n.id === "5") throw new Error("HTTP 404");
-					return n.id === "4" ? "merged" : "open";
+					return { state: n.id === "4" ? "merged" : "open" };
 				},
 				markRead: async (id) => void marked.push(id),
 			}),

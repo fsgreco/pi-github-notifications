@@ -5,7 +5,7 @@ import { loadSettings } from "./settings.ts";
 
 const DEFAULT_POLL_SECONDS = 60;
 const LOCK_TTL_MS = 30_000;
-const FILTER_VERSION = 4; // bump when filter logic changes
+const FILTER_VERSION = 5; // bump when filter logic changes
 
 export interface FilteredItem {
 	id: string;
@@ -15,6 +15,8 @@ export interface FilteredItem {
 	status: string; // open | closed | merged | "" (non PR/issue)
 	updatedAt: string;
 	webUrl: string;
+	headRef?: string;
+	headRepo?: string;
 }
 
 export interface CacheState {
@@ -84,12 +86,18 @@ export function createSync(client: GhClient, cacheDir: string) {
 		const { reasons, autoMarkClosedReviews } = loadSettings();
 		const matching = rawList.filter((n) => n.unread && reasons.includes(n.reason));
 		// Per-item isolation: a deleted PR or a repo we lost access to must not fail the whole sync.
-		const statuses = await Promise.all(matching.map((n) => client.status(n).catch(() => "")));
-		const items = matching.map((n, i) => ({ n, status: statuses[i] }));
+		const statuses = await Promise.all(
+			matching.map((n) =>
+				client.status(n).catch(() => ("" as unknown as import("./github.ts").GhStatus)),
+			),
+		);
+		const normalize = (s: unknown): import("./github.ts").GhStatus =>
+			typeof s === "string" ? { state: s } : ((s ?? { state: "" }) as import("./github.ts").GhStatus);
+		const items = matching.map((n, i) => ({ n, status: normalize(statuses[i]) }));
 
 		// Review requests only count while the PR is open; mark the rest read so they stop piling up.
 		const stale = autoMarkClosedReviews
-			? items.filter(({ n, status }) => n.reason === "review_requested" && status && status !== "open")
+			? items.filter(({ n, status }) => n.reason === "review_requested" && status.state && status.state !== "open")
 			: [];
 		const marked = await Promise.allSettled(stale.map(({ n }) => client.markRead(n.id)));
 		const hidden = stale.filter((_, i) => marked[i].status === "fulfilled"); // failed ones stay visible
@@ -101,9 +109,11 @@ export function createSync(client: GhClient, cacheDir: string) {
 				title: n.subject?.title ?? "(untitled)",
 				repo: n.repository?.full_name ?? "unknown/repo",
 				reason: n.reason,
-				status,
+				status: status.state,
 				updatedAt: n.updated_at,
 				webUrl: apiUrlToWebUrl(n.subject?.url, n.repository?.html_url),
+				headRef: status.headRef,
+				headRepo: status.headRepo,
 			}));
 	}
 
