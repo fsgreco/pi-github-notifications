@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch: # manual run on a branch: checkout + tests only, never publishes
 
 permissions:
   id-token: write
@@ -14,10 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
@@ -30,4 +31,5 @@ jobs:
 
       # Auth is OIDC via the trusted-publisher config on npmjs.com: no token.
       - name: Publish on npm
+        if: startsWith(github.ref, 'refs/tags/v')
         run: npm publish
