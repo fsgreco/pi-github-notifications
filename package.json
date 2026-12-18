@@ -1,0 +1,20 @@
+{
+  "name": "pi-github-notifications",
+  "version": "0.0.1",
+  "description": "",
+  "main": "./src/index.ts",
+  "scripts": {},
+  "author": "Santiago Greco <fsgreco@fastmail.com> (https://github.com/fsgreco)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "keywords": [ "pi-package" ],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  }
+}

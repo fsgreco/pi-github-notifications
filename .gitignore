@@ -1,0 +1,27 @@
+# System files
+.env
+.DS_Store
+.directory
+node_modules
+vendor
+
+# Cache &misc files 
+cache
+logs
+*.test
+*.prof
+*.swp
+*.swo
+*~
+*.bench
+*.debug
+
+# CUSTOM USER CONFIG VSCODE
+.vscode/settings.json
+#*.code-workspace
+
+## Docker 
+*.override.yml
+
+# Local working notes (personal paths, deleted after 0.1.0)
+PLAN.md

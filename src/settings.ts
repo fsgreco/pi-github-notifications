@@ -1,0 +1,116 @@
+import fs from "node:fs";
+import path from "node:path";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { selectIndex } from "./select.ts";
+
+// GitHub notification reasons: https://docs.github.com/en/rest/activity/notifications#about-notification-reasons
+export const REASONS = [
+	"mention",
+	"review_requested",
+	"team_mention",
+	"assign",
+	"author",
+	"comment",
+	"state_change",
+	"ci_activity",
+	"subscribed",
+	"manual",
+	"invitation",
+	"approval_requested",
+	"security_alert",
+] as const;
+
+export const POSITIONS = ["top", "bottom", "footer"] as const;
+export const ALIGNMENTS = ["left", "center", "right"] as const;
+
+export interface Settings {
+	position: (typeof POSITIONS)[number];
+	alignment: (typeof ALIGNMENTS)[number];
+	showInTitle: boolean;
+	nerdFont: boolean;
+	reasons: string[];
+	autoMarkClosedReviews: boolean;
+}
+
+const DEFAULTS: Settings = {
+	position: "top",
+	alignment: "right",
+	showInTitle: true,
+	nerdFont: false,
+	reasons: ["mention", "review_requested"],
+	autoMarkClosedReviews: true,
+};
+
+const SETTINGS_FILE = path.join(getAgentDir(), "github-notifications-config.json");
+
+export function loadSettings(): Settings {
+	try {
+		return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) };
+	} catch {
+		return DEFAULTS;
+	}
+}
+
+function saveSettings(settings: Settings): void {
+	fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), "utf8");
+}
+
+const check = (on: boolean) => (on ? "[x]" : "[ ]");
+const next = <T>(list: readonly T[], current: T) => list[(list.indexOf(current) + 1) % list.length];
+
+async function editReasons(ctx: any, settings: Settings): Promise<void> {
+	let cursor = 0;
+	while (true) {
+		const options = [...REASONS.map((r) => `${check(settings.reasons.includes(r))} ${r}`), "Done"];
+		const picked = await selectIndex(ctx, "Notification reasons to show", options, cursor);
+		const reason = picked === undefined ? undefined : REASONS[picked];
+		if (!reason) return;
+		cursor = picked!;
+		settings.reasons = settings.reasons.includes(reason)
+			? settings.reasons.filter((r) => r !== reason)
+			: [...settings.reasons, reason];
+		saveSettings(settings);
+	}
+}
+
+// Select-based settings menu; every change is saved immediately.
+export async function openSettings(ctx: any, onChange: () => void): Promise<void> {
+	const settings = loadSettings();
+	const actions: Record<string, () => Promise<void> | void> = {
+		position: () => {
+			settings.position = next(POSITIONS, settings.position);
+		},
+		alignment: () => {
+			settings.alignment = next(ALIGNMENTS, settings.alignment);
+		},
+		title: () => {
+			settings.showInTitle = !settings.showInTitle;
+		},
+		icon: () => {
+			settings.nerdFont = !settings.nerdFont;
+		},
+		reasons: () => editReasons(ctx, settings),
+		autoMark: () => {
+			settings.autoMarkClosedReviews = !settings.autoMarkClosedReviews;
+		},
+	};
+
+	let cursor = 0;
+	while (true) {
+		const options: Record<string, string> = {
+			position: `Position: ${settings.position}`,
+			alignment: `Alignment: ${settings.alignment}${settings.position === "footer" ? " (ignored in footer)" : ""}`,
+			title: `Show in terminal title: ${settings.showInTitle ? "yes" : "no"}`,
+			icon: `Indicator icon: ${settings.nerdFont ? "Nerd Font (\u{f01f0})" : "text (✉)"}`,
+			reasons: `Reasons: ${settings.reasons.join(", ") || "(none)"}`,
+			autoMark: `Auto mark closed/merged review requests as read: ${settings.autoMarkClosedReviews ? "yes" : "no"}`,
+		};
+		const picked = await selectIndex(ctx, `Settings (${SETTINGS_FILE})`, [...Object.values(options), "Done"], cursor);
+		const key = picked === undefined ? undefined : Object.keys(options)[picked];
+		if (!key) return;
+		cursor = picked!;
+		await actions[key]();
+		saveSettings(settings);
+		onChange();
+	}
+}
